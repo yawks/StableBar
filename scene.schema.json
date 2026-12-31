@@ -363,6 +363,7 @@
         },
         "brightness": { "description": "The built-in display's brightness; without it, there's no built-in display.", "type": "number", "minimum": 0, "maximum": 1 },
         "keepAwakeMinutes": { "description": "The minutes Keep awake has left; without it, Keep awake is off.", "type": "integer", "minimum": 1 },
+        "airDrop": { "description": "The AirDrop receiving mode in System controls. Omit for an unavailable control.", "enum": ["off", "contactsOnly", "everyone"] },
         "pickedColor": { "description": "The color the color picker last copied, as #RRGGBB.", "type": "string" },
         "disks": { "description": "The names of the disks Eject Disks ejects.", "type": "array", "items": { "type": "string" } },
         "networks": {

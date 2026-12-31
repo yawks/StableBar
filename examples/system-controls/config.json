@@ -1,0 +1,6 @@
+{
+  "$schema": "../../stablebar.schema.json",
+  "widgets": [
+    { "id": "system-controls", "type": "systemControls", "position": "right" }
+  ]
+}

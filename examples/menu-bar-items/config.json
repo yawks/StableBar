@@ -1,0 +1,14 @@
+{
+  "$schema": "../../stablebar.schema.json",
+  "widgets": [
+    { "id": "apple", "type": "appleMenu", "position": "left" },
+    {
+      "id": "menu-bar-items",
+      "type": "menuBarItems",
+      "position": "right",
+      "hideWhenEmpty": true,
+      "shown": ["symbol", { "app": "com.apple.controlcenter", "item": "com.apple.menuextra.wifi", "icon": "wifi" }]
+    },
+    { "id": "clock", "type": "clock", "position": "right" }
+  ]
+}

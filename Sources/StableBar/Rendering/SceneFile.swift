@@ -481,6 +481,7 @@ struct SceneFile: Decodable {
         var expandedDisplay: String?
         var mirrored: Bool
         var nightShiftStrength: Double?
+        var airDrop: AirDropMode?
         var network: Network?
 
         struct Display: Equatable {
@@ -1112,7 +1113,7 @@ extension SceneFile.Mixer.Replay: Decodable {
 
 extension SceneFile.QuickToggles: Decodable {
     enum CodingKeys: String, CodingKey, CaseIterable { case states, brightness, keepAwakeMinutes, pickedColor, disks, networks, asking, scanning, expanded, displays, expandedDisplay,
-                                                       mirrored, nightShiftStrength, network }
+                                                       mirrored, nightShiftStrength, network, airDrop }
 
     init(from decoder: Decoder) throws {
         try decoder.rejectUnknownKeys(CodingKeys.self)
@@ -1136,6 +1137,7 @@ extension SceneFile.QuickToggles: Decodable {
         expandedDisplay = try values.decodeIfPresent(String.self, forKey: .expandedDisplay)
         mirrored = try values.decodeIfPresent(Bool.self, forKey: .mirrored) ?? false
         nightShiftStrength = try values.decodeIfPresent(Double.self, forKey: .nightShiftStrength)
+        airDrop = try values.decodeIfPresent(AirDropMode.self, forKey: .airDrop)
         network = try values.decodeIfPresent(Network.self, forKey: .network)
     }
 }

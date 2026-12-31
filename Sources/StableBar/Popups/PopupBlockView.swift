@@ -41,6 +41,9 @@ struct BlockContext {
     /// The widget's data state, such as `warning`, for views that colour by it; popup blocks don't take its style.
     var dataState: String?
     var pressMenuBarItem: (MenuBarItemReference) -> Void = { _ in }
+    var openScreenMirroring: @MainActor () async throws -> Void = {
+        throw CommandFailure(message: "Screen Mirroring is unavailable here.")
+    }
     /// Selects a `selectInputSourceField` block's keyboard input source.
     var selectInputSource: (String) -> Void = { _ in }
     /// Makes a `selectOutputDeviceField` block's audio device the default output, or with `true` a
@@ -540,6 +543,8 @@ struct PopupBlockView: View {
             EssentialsDetails(kind: kind, timeZone: timeZone, weekNumbers: weekNumbers, style: inheritedStyle, fields: fields, context: context, appearance: appearance)
         case let .quickToggles(tiles):
             QuickTogglesDetails(tiles: tiles, style: inheritedStyle, context: context, appearance: appearance, toggles: quickTogglesSample ?? .shared)
+        case .systemControls:
+            SystemControlsDetails(style: inheritedStyle, context: context, appearance: appearance, toggles: quickTogglesSample ?? .shared)
         case .agentSessions:
             AgentSessionsDetails(appearance: appearance, hover: hoverAppearance, colors: AgentStatusColors(context.stateAccents))
         case .later:

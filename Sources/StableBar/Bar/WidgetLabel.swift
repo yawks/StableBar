@@ -31,7 +31,7 @@ extension WidgetConfiguration {
         case .controlCenter, .menuBarItems:
             text = ""
             icon = icon ?? content.symbol
-        case .quickToggles:
+        case .quickToggles, .systemControls:
             text = output?.text ?? ""
             icon = icon ?? content.symbol
         case .script, .provider:
@@ -112,13 +112,20 @@ extension BarStore {
     /// `widget`'s label from its current output. Only active-app widgets read the frontmost app, so
     /// switching apps redraws no other widget.
     func label(for widget: WidgetConfiguration, date: Date = .now) -> WidgetLabel {
-        let output = if case .quickToggles = widget.content { QuickToggles.shared.keepAwake.barOutput(at: date) }
+        let output = if widget.hasKeepAwakeIndicator { QuickToggles.shared.keepAwake.barOutput(at: date) }
             else { widgetScripts.scripts[widget.id]?.output }
         return widget.label(output: output, activeApp: widget.content == .activeApp ? appWatcher.activeApp?.localizedName : nil, date: date)
     }
 }
 
 extension WidgetConfiguration {
+    var hasKeepAwakeIndicator: Bool {
+        switch content {
+        case .quickToggles, .systemControls: true
+        default: false
+        }
+    }
+
     /// The colors of macOS's own privacy indicators, which the privacy widget lights its icons with.
     private static let microphoneColor = HexColor(light: 0xff9500ff, dark: 0xff9f0aff)
     private static let cameraColor = HexColor(light: 0x34c759ff, dark: 0x30d158ff)
@@ -135,7 +142,7 @@ extension WidgetConfiguration {
         let icon = label.icon.map { _ in PopupBlock(content: .symbol(name: "", source: "icon")) }
         let text = PopupBlock(content: .field("text"), hideWhenEmpty: "text")
         switch content {
-        case .quickToggles:
+        case .quickToggles, .systemControls:
             // While Keep awake is on, a cup and the time it has left.
             return PopupBlock(content: .row([icon,
                                              PopupBlock(content: .symbol(name: QuickTile.keepAwake.symbol, source: nil), hideWhenEmpty: "keepAwake"),

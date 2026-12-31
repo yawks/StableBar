@@ -1208,7 +1208,7 @@ enum SceneRenderer {
                                    keepAwake: keepAwake, pickedColor: sample?.pickedColor.map { NSColor($0.color) }, ejectable: disks,
                                    networks: sample?.networks, scanning: sample?.scanning ?? false,
                                    localAddress: network.map { ($0.interface, $0.address) }, publicAddress: network?.publicAddress,
-                                   speedTest: network?.speedTest, expanded: sample?.expanded)
+                                    speedTest: network?.speedTest, expanded: sample?.expanded, airDropMode: sample?.airDrop)
         if let network = sample?.networks?.first(where: { $0.ssid == sample?.asking }) { toggles.choose(network) }
         return toggles
     }

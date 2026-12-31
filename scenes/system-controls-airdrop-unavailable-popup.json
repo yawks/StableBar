@@ -1,0 +1,26 @@
+{
+  "$schema": "../scene.schema.json",
+  "configuration": "../examples/system-controls/config.json",
+  "outputs": {
+    "wifi": {
+      "text": "Studio",
+      "fields": { "ssid": "Studio", "interface": "en0", "power": "on", "access": "granted", "rssi": "-48" }
+    },
+    "bluetooth": { "text": "Off", "fields": { "power": "off" } },
+    "audio": {
+      "text": "48%",
+      "fields": { "device": "MacBook Pro Speakers", "muted": "false" },
+      "values": { "volume": 0.48 }
+    },
+    "microphone": {
+      "text": "72%",
+      "fields": { "device": "MacBook Pro Microphone", "muted": "false" },
+      "values": { "volume": 0.72 }
+    }
+  },
+  "quickToggles": { "states": { "bluetooth": false, "darkMode": true } },
+  "appearances": ["dark"],
+  "draw": "popup",
+  "widget": "system-controls",
+  "height": 760
+}

@@ -12,6 +12,8 @@ struct QuickTogglesDetails: View {
     let style: WidgetStyle
     let context: BlockContext
     let appearance: WidgetAppearance
+    private let stackedConnections: Bool
+    private let airDrop: AirDropControl?
     private let toggles: QuickToggles
     /// Wi-Fi, Bluetooth, the network or Keep awake, whose details show.
     @State private var expanded: QuickTile?
@@ -32,13 +34,16 @@ struct QuickTogglesDetails: View {
     @FocusState private var typesPassword: Bool
     @Environment(\.fixedDate) private var fixedDate
 
-    init(tiles: [QuickTile], style: WidgetStyle, context: BlockContext, appearance: WidgetAppearance, toggles: QuickToggles) {
+    init(tiles: [QuickTile], style: WidgetStyle, context: BlockContext, appearance: WidgetAppearance, toggles: QuickToggles,
+         stackedConnections: Bool = false, airDrop: AirDropControl? = nil) {
         self.tiles = tiles
         self.style = style
         self.context = context
         self.appearance = appearance
         self.toggles = toggles
-        toggles.prepareForPopup()
+        self.stackedConnections = stackedConnections
+        self.airDrop = airDrop
+        if !stackedConnections { toggles.prepareForPopup() }
         // A join left asking for a password opens with the networks shown.
         _expanded = State(initialValue: toggles.opensExpanded ?? (toggles.join.mode == .idle ? nil : .wifi))
         _expandedDisplay = State(initialValue: toggles.displays.opensExpanded)
@@ -71,7 +76,11 @@ struct QuickTogglesDetails: View {
                 context.refreshProvider(DataSourceType.bluetooth.name)
                 toggles.showBluetoothDevices()
             }
-            await toggles.follow(includeBluetooth: tiles.contains(.bluetooth))
+            if stackedConnections {
+                await toggles.followConnections()
+            } else {
+                await toggles.follow(includeBluetooth: tiles.contains(.bluetooth))
+            }
         }
         .onChange(of: bluetooth) { _, output in
             guard tiles.contains(.bluetooth) else { return }
@@ -210,15 +219,16 @@ struct QuickTogglesDetails: View {
     /// Shows or hides the details of Wi-Fi, Bluetooth, the network or Keep awake.
     private func expand(_ tile: QuickTile) {
         expanded = expanded == tile ? nil : tile
-        if expanded == .wifi { toggles.showNetworks() }
+        if expanded == .wifi, !stackedConnections || isOn(.wifi) { toggles.showNetworks() }
         if expanded == .bluetooth {
+            if stackedConnections, [.denied, .restricted].contains(toggles.bluetoothAccess) { explainsBluetooth = true }
             toggles.showBluetoothDevices()
             context.refreshProvider(DataSourceType.bluetooth.name)
         }
     }
 
     private func expandable(_ tile: QuickTile) -> Bool {
-        tile == .keepAwake || tile == .network || isOn(tile)
+        stackedConnections || tile == .keepAwake || tile == .network || isOn(tile)
     }
 
     // MARK: Cards
@@ -226,12 +236,22 @@ struct QuickTogglesDetails: View {
     private func connectivity(_ members: [QuickTile]) -> some View {
         card {
             VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: 10) {
-                    ForEach(runs(members, apart: .network), id: \.self) { run in
-                        if run == [.network] {
-                            pill(.network)
-                        } else {
-                            HStack(spacing: 8) { ForEach(run, id: \.self) { pill($0) } }
+                if stackedConnections {
+                    ForEach(Array(members.enumerated()), id: \.element) { index, tile in
+                        if index > 0 {
+                            Rectangle().fill(appearance.foreground.opacity(0.08)).frame(height: 1).padding(.vertical, 12)
+                        }
+                        connection(tile)
+                        details(of: tile, topGap: 10)
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(runs(members, apart: .network), id: \.self) { run in
+                            if run == [.network] {
+                                pill(.network)
+                            } else {
+                                HStack(spacing: 8) { ForEach(run, id: \.self) { pill($0) } }
+                            }
                         }
                     }
                 }
@@ -242,9 +262,27 @@ struct QuickTogglesDetails: View {
                         link("Privacy & Security…", "x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth")
                     }
                 }
-                ForEach(members, id: \.self) { details(of: $0, topGap: 10) }
+                if !stackedConnections {
+                    ForEach(members, id: \.self) { details(of: $0, topGap: 10) }
+                }
+                if let airDrop {
+                    Rectangle().fill(appearance.foreground.opacity(0.08)).frame(height: 1).padding(.vertical, 12)
+                    AirDropRow(control: airDrop, context: context, appearance: appearance)
+                }
             }
         }
+    }
+
+    private func connection(_ tile: QuickTile) -> some View {
+        HStack(spacing: 10) {
+            RoundFace(symbol: tile.symbol, active: isOn(tile), size: 32, appearance: appearance)
+            PillLabel(title: tile.title, status: status(tile), statusSuffix: statusSuffix(tile), expanded: expanded == tile,
+                      expandable: true, radius: cardRadius, appearance: appearance) { expand(tile) }
+            if toggles.running.contains(tile) { Spinner() }
+            PhysicalSwitch(isOn: isOn(tile), label: tile.title, appearance: appearance) { _ in toggle(tile) }
+                .disabled(toggles.running.contains(tile) || (tile == .bluetooth && PrivateAPI.setBluetoothPowerState == nil))
+        }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.cardSpace)) } action: { pillFrames[tile] = $0 }
     }
 
     private var keepAwakeCard: some View {
@@ -451,11 +489,20 @@ struct QuickTogglesDetails: View {
         let known = all.filter(\.known)
         let others = all.filter { !$0.known }
         return VStack(alignment: .leading, spacing: 2) {
+            if stackedConnections {
+                WiFiConnectionInfo(fields: fields,
+                                   sampleAddress: toggles.localAddress.flatMap { $0.interface == fields["interface"] ? $0.address : nil })
+                if !isOn(.wifi) {
+                    Text("Turn on Wi-Fi to see nearby networks.").font(.system(size: 11)).opacity(0.6)
+                }
+            }
             if let name = fields["ssid"], !name.isEmpty {
                 NetworkRow(network: WiFiNetwork(ssid: name, rssi: fields["rssi"].flatMap(Int.init) ?? -100, secure: false, known: true),
                            current: true, joining: false, radius: cardRadius, appearance: appearance) {}
             }
-            if fields["access"] != "granted" {
+            if stackedConnections && !isOn(.wifi) {
+                EmptyView()
+            } else if fields["access"] != "granted" {
                 Text("Allow StableBar under Location Services to see the networks’ names.").font(.system(size: 11)).opacity(0.6)
                     .fixedSize(horizontal: false, vertical: true)
                 link("Privacy Settings…", "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices")
@@ -467,6 +514,11 @@ struct QuickTogglesDetails: View {
                 HStack(spacing: 6) {
                     sectionTitle("Other Networks")
                     if toggles.scanning { Spinner().padding(.top, 6) }
+                    if stackedConnections {
+                        Spacer()
+                        SoundLink(title: "Rescan", appearance: appearance) { toggles.showNetworks() }
+                            .disabled(toggles.scanning)
+                    }
                 }
                 if others.isEmpty, !toggles.scanning {
                     Text("None in range").font(.system(size: 12)).opacity(0.6).padding(.horizontal, 6).padding(.vertical, 4)
@@ -476,6 +528,9 @@ struct QuickTogglesDetails: View {
             link("Wi-Fi Settings…", "x-apple.systempreferences:com.apple.wifi-settings-extension").padding(.top, 4)
         }
         .hoverLens(appearance.foreground.opacity(0.1), cornerRadius: cardRadius)
+        .onChange(of: fields["power"]) { _, power in
+            if stackedConnections, expanded == .wifi, power == "on" { toggles.showNetworks() }
+        }
     }
 
     private func sectionTitle(_ title: String) -> some View {
@@ -548,7 +603,8 @@ struct QuickTogglesDetails: View {
             }
             .padding(.horizontal, 6).padding(.bottom, 2)
             if all.isEmpty {
-                Text("No devices paired").font(.system(size: 12)).opacity(0.6)
+                Text(stackedConnections && !isOn(.bluetooth) ? "Turn on Bluetooth to see your devices." : "No devices paired")
+                    .font(.system(size: 12)).opacity(0.6)
                     .padding(.horizontal, 6).padding(.vertical, 4)
             }
             ForEach(connected) { device in
@@ -659,11 +715,11 @@ struct QuickTogglesDetails: View {
     private var keepAwakeOptions: some View {
         let keepAwake = toggles.keepAwake
         let chosen: KeepAwakeState.Until? = if case let .on(until, _) = keepAwake.state.mode { until } else { nil }
-        let choices: [(String, String, KeepAwakeState.Until)] = [("15 min", "15 minutes", .minutes(15)), ("1 h", "1 hour", .minutes(60)),
+        let choices: [(String, String, KeepAwakeState.Until?)] = [("15 min", "15 minutes", .minutes(15)), ("1 h", "1 hour", .minutes(60)),
                                                                   ("4 h", "4 hours", .minutes(240)), ("∞", "Until turned off", .turnedOff)]
         return VStack(alignment: .leading, spacing: 8) {
             KeepAwakeDurationControl(choices: choices, chosen: chosen, radius: min(cardRadius, 8), appearance: appearance) { until in
-                keepAwake.turnOn(until)
+                if let until { keepAwake.turnOn(until) }
             }
             VStack(alignment: .leading, spacing: 0) {
                 SoundLink(title: "Until an app quits…", appearance: appearance) {
@@ -919,31 +975,31 @@ private struct Spinner: View {
 }
 
 /// Keep awake's duration choices with a spring pill that leads with its front edge and can be dragged across durations.
-private struct KeepAwakeDurationControl: View {
-    let choices: [(title: String, label: String, until: KeepAwakeState.Until)]
+struct KeepAwakeDurationControl: View {
+    let choices: [(title: String, label: String, until: KeepAwakeState.Until?)]
     let chosen: KeepAwakeState.Until?
     let radius: Double
     let appearance: WidgetAppearance
-    let choose: (KeepAwakeState.Until) -> Void
+    let choose: (KeepAwakeState.Until?) -> Void
     @State private var model: PhysicalSegmentModel
     @State private var shown: Spring
     @State private var frames: [Int: CGRect] = [:]
     @State private var hovered: Int?
 
-    init(choices: [(title: String, label: String, until: KeepAwakeState.Until)], chosen: KeepAwakeState.Until?,
-         radius: Double, appearance: WidgetAppearance, choose: @escaping (KeepAwakeState.Until) -> Void) {
+    init(choices: [(title: String, label: String, until: KeepAwakeState.Until?)], chosen: KeepAwakeState.Until?,
+         radius: Double, appearance: WidgetAppearance, choose: @escaping (KeepAwakeState.Until?) -> Void) {
         self.choices = choices
         self.chosen = chosen
         self.radius = radius
         self.appearance = appearance
         self.choose = choose
-        let index = chosen.flatMap { until in choices.firstIndex { $0.until == until } }
+        let index = choices.firstIndex { $0.until == chosen }
         _model = State(initialValue: PhysicalSegmentModel(selected: index ?? 0))
         _shown = State(initialValue: Spring(index != nil ? 1 : 0, role: .press, epsilon: 0.005, fades: true))
     }
 
     private var selectedIndex: Int? {
-        chosen.flatMap { until in choices.firstIndex { $0.until == until } }
+        choices.firstIndex { $0.until == chosen }
     }
 
     var body: some View {

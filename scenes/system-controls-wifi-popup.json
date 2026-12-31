@@ -1,0 +1,38 @@
+{
+  "$schema": "../scene.schema.json",
+  "configuration": "../examples/system-controls/config.json",
+  "outputs": {
+    "wifi": {
+      "text": "Studio",
+      "fields": { "ssid": "Studio", "interface": "en0", "power": "on", "access": "granted", "rssi": "-48" },
+      "values": { "signal": 1, "power": 1 }
+    },
+    "bluetooth": { "text": "On", "fields": { "power": "on" } },
+    "audio": {
+      "text": "48%",
+      "fields": { "device": "MacBook Pro Speakers", "muted": "false" },
+      "values": { "volume": 0.48 },
+      "lists": { "devices": [{ "id": "2", "name": "MacBook Pro Speakers", "selected": "true" }] }
+    },
+    "microphone": {
+      "text": "Muted",
+      "fields": { "device": "MacBook Pro Microphone", "muted": "true" },
+      "values": { "volume": 0.72 },
+      "lists": { "devices": [{ "id": "3", "name": "MacBook Pro Microphone", "selected": "true" }] }
+    }
+  },
+  "quickToggles": {
+    "airDrop": "contactsOnly",
+    "states": { "bluetooth": true, "darkMode": true },
+    "expanded": "wifi",
+    "network": { "interface": "en0", "address": "192.168.1.24" },
+    "networks": [
+      { "ssid": "Office", "rssi": -58, "known": true },
+      { "ssid": "Guest", "rssi": -72 }
+    ]
+  },
+  "appearances": ["dark"],
+  "draw": "popup",
+  "widget": "system-controls",
+  "height": 1000
+}

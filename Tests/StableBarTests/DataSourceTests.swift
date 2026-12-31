@@ -1025,6 +1025,27 @@ private func battery(_ state: String) -> ScriptOutput {
     #expect(store.widgetScripts.providers["bluetooth"]?.diagnostics.suspended == true)
 }
 
+@Test @MainActor func systemControlsRunsItsProvidersOnlyWhileItsPanelIsOpen() async throws {
+    let url = try writeTemporaryConfiguration(#"""
+    {"widgets":[{"id":"controls","type":"systemControls","position":"right"},
+                {"id":"clock","type":"clock","position":"right"}]}
+    """#)
+    defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+    let sources = ["wifi": FakeSources(), "bluetooth": FakeSources(), "audio": FakeSources(), "microphone": FakeSources()]
+    var registry = DataSourceRegistry.builtIn
+    for (name, source) in sources { registry = registry.replacing(name) { _, _ in source.make() } }
+    let store = BarStore(configurationURL: url, registry: registry)
+    defer { store.stop() }
+    store.configurationStore.reloadConfiguration()
+    store.setPopupVisibleWidget("clock")
+    #expect(sources.values.allSatisfy { $0.made.allSatisfy { $0.started == 0 } })
+    store.setPopupVisibleWidget("controls")
+    try await awaitCondition { sources.values.allSatisfy { $0.made.last?.started == 1 } }
+    #expect(sources.keys.allSatisfy { store.widgetScripts.wantsDetailedReads(for: $0, in: store.configuration!) })
+    store.setPopupVisibleWidget(nil)
+    #expect(sources.keys.allSatisfy { store.widgetScripts.providers[$0]?.diagnostics.suspended == true })
+}
+
 @Test @MainActor func aSourceEventRefreshesItsSubscribersButNotTheProviderThatSentIt() async throws {
     let url = try writeTemporaryConfiguration(#"""
     {"widgets":[{"id":"power","type":"battery","position":"right","events":["powerSourceChange"]},

@@ -12,6 +12,7 @@ enum WidgetDisplayName {
         case .stableBar: type = "stableBar"
         case .menuBarItems: type = "menuBarItems"
         case .quickToggles: type = "quickToggles"
+        case .systemControls: type = "systemControls"
         case .provider(let name): type = providers[name]?.type ?? name
         case .workspaces: type = "workspaces"
         case .text: type = "text"

@@ -1,0 +1,9 @@
+{
+  "$schema": "../../stablebar.schema.json",
+  "theme": { "id": "medge-yawks" },
+  "widgets": [
+    { "id": "apple", "type": "appleMenu", "position": "left" },
+    { "id": "app-menu", "type": "appMenu", "position": "left" },
+    { "id": "clock", "type": "clock", "position": "right", "format": "HH:mm" }
+  ]
+}

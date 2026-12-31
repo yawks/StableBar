@@ -179,6 +179,8 @@ indirect enum PopupContent: Sendable {
     case essentials(EssentialsPopup, timeZone: String?, weekNumbers: Bool)
     /// The Quick toggles widget's panel. Configurations can't use it.
     case quickToggles([QuickTile])
+    /// The compact system controls widget's panel. Configurations can't use it.
+    case systemControls
     /// The Agents widget's sessions and the approvals they wait on. Configurations can't use it.
     case agentSessions
     /// The Later widget's field and what it keeps. Configurations can't use it.
@@ -719,7 +721,7 @@ extension PopupBlock {
             }
         case let .inputSourceIcon(source):
             if !insideListRow { needs.fields.insert(source) }
-        case .essentials, .quickToggles:
+        case .essentials, .quickToggles, .systemControls:
             needs.readsAll = true
         }
     }

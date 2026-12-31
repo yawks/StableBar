@@ -1,0 +1,13 @@
+{
+  "$schema": "../scene.schema.json",
+  "configuration": {
+    "widgets": [
+      { "id": "apple", "type": "appleMenu", "position": "left" },
+      { "id": "items", "type": "menuBarItems", "position": "right", "hideWhenEmpty": true },
+      { "id": "clock", "type": "clock", "position": "right" }
+    ]
+  },
+  "menuBarItems": [],
+  "appearances": ["dark"],
+  "draw": "bar"
+}

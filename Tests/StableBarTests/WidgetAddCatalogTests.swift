@@ -9,7 +9,7 @@ final class WidgetAddCatalogTests: XCTestCase {
         var loader = ConfigurationLoader()
         loader.themesDirectory = fixture.themes
         let choices = WidgetAddCatalog.compose()
-        XCTAssertEqual(choices.map(\.name), ["Clock & date", "Active app", "Apple menu", "App menus", "Control Center", "StableBar", "Docked apps", "Contextual HUD", "Shelf", "Agents", "Later", "Menu bar items", "Battery", "Sound", "Quick toggles", "Input source", "Microphone & camera", "System monitor", "Network", "Disk", "Calendar", "Workspaces", "Text", "Spacer", "Script"])
+        XCTAssertEqual(choices.map(\.name), ["Clock & date", "Active app", "Apple menu", "App menus", "Control Center", "StableBar", "Docked apps", "Contextual HUD", "Shelf", "Agents", "Later", "Menu bar items", "Battery", "Sound", "Quick toggles", "System controls", "Input source", "Microphone & camera", "System monitor", "Network", "Disk", "Calendar", "Workspaces", "Text", "Spacer", "Script"])
         XCTAssertEqual(Set(choices.map(\.id)).count, choices.count)
         XCTAssertTrue(choices.last!.isScript)
         var symbolsOnStage: [String] = []
@@ -43,7 +43,7 @@ final class WidgetAddCatalogTests: XCTestCase {
         XCTAssertNil(disk.replacesPackage)
         XCTAssertTrue(choices.first { $0.id == "calendar" }!.description.contains("Calendar access"))
         XCTAssertTrue(choices.first { $0.id == "workspaces" }!.description.contains("AeroSpace, yabai, OmniWM, Rift, KiwiDesk or macOS Spaces"))
-        XCTAssertEqual(choices.filter { $0.matches("SOUND") }.map(\.id), ["audio"])
+        XCTAssertEqual(choices.filter { $0.matches("SOUND") }.map(\.id), ["audio", "systemControls"])
         for type in DataSourceRegistry.builtIn.types where type.isNative {
             XCTAssertNotNil(providerSample(type: type.name), "The Store has no sample of the \(type.name) provider.")
         }

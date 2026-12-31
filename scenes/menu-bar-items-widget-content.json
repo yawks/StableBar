@@ -7,7 +7,8 @@
         "id": "items", "type": "menuBarItems", "position": "right",
         "shown": ["symbol", { "app": "com.apple.controlcenter", "item": "com.apple.menuextra.wifi" }],
         "hidden": [{ "app": "com.example.sync", "item": "sync" }],
-        "columns": 6
+        "columns": 6,
+        "hideWhenEmpty": true
       },
       { "id": "clock", "type": "clock", "position": "right" }
     ]
@@ -28,5 +29,5 @@
   "draw": "settings",
   "widget": "items",
   "tab": "content",
-  "height": 900
+  "height": 1020
 }

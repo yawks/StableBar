@@ -8,6 +8,21 @@ while IFS= read -r app; do
   path=$(printf '%s\n' "$info" | sed -n 's/^"LSBundlePath"="\([^"]*\)"$/\1/p')
   badge=$(printf '%s\n' "$info" | sed -n 's/.*"label"="\([^"]*\)".*/\1/p')
   jq -cn --arg app "$app" --arg bundle "$bundle" --arg path "$path" --arg badge "$badge" \
-    '{app: $app, bundle: $bundle, path: $path, badge: (if $badge == "" then "0" else $badge end)}'
+    '{app: $app, bundle: $bundle, path: $path, badge: $badge}'
 done < <(printf '%s' "$APPS" | jq -Rrs 'split(",")[] | gsub("^ +| +$"; "") | select(length > 0)') |
-  jq -s '{text: "", lists: {apps: .}}'
+  jq -s --arg hideZero "${HIDE_ZERO_BADGES:-false}" --arg showCounts "${SHOW_COUNTS:-true}" '
+    map(. + {count: (if .badge | test("^[0-9]+$") then .badge | tonumber else 0 end)}) as $apps |
+    ([$apps[].count] | add // 0 | tostring) as $total |
+    {
+      text: $total,
+      icon: "app.badge",
+      fields: {total: $total, hint: (if $apps | length == 0 then "No watched apps are running." else "Total counts numeric badges." end)},
+      lists: {
+        apps: [$apps[] | {app, bundle, path, badge: (if .badge == "" then "0" else .badge end)}],
+        barApps: [
+          $apps[] |
+          select($hideZero != "true" or (.badge != "" and ((.badge | test("^[0-9]+$") | not) or .count != 0))) |
+          {app, bundle, path, badge: (if $showCounts != "true" then "" elif .badge == "" then "0" else .badge end)}
+        ]
+      }
+    }'

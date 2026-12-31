@@ -11,22 +11,27 @@ struct MenuBarItemsView: View {
     let symbol: String
     let toggleRow: (NSView) -> Void
     let hoverRow: (Bool, NSView) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let shown = widget.shownMenuBarItems
+        let showsSymbol = widget.showsMenuBarItemsSymbol(among: store.appMenu.menuBarItems)
         let openAnchor = store.barPresentation.presentations[widget.id]?.popupAnchor
         HStack(spacing: 0) {
             ForEach(Array(shown.enumerated()), id: \.offset) { position, entry in
                 switch entry {
                 case .symbol:
-                    MenuBarItemCell(appearance: appearance, padding: cellPadding, openAnchor: openAnchor, click: toggleRow) { anchor, inside in
-                        if inside, switches(to: anchor) { toggleRow(anchor) }
-                        hoverRow(inside, anchor)
-                    } label: {
-                        Image(systemName: symbol).font(.system(size: appearance.iconSize))
+                    if showsSymbol {
+                        MenuBarItemCell(appearance: appearance, padding: cellPadding, openAnchor: openAnchor, click: toggleRow) { anchor, inside in
+                            if inside, switches(to: anchor) { toggleRow(anchor) }
+                            hoverRow(inside, anchor)
+                        } label: {
+                            Image(systemName: symbol).font(.system(size: appearance.iconSize))
+                        }
+                        .accessibilityLabel("Menu bar items")
+                        .contextMenu { symbolCommands(position, count: shown.count) }
+                        .transition(.opacity)
                     }
-                    .accessibilityLabel("Menu bar items")
-                    .contextMenu { symbolCommands(position, count: shown.count) }
                 case let .item(reference):
                     ForEach(Array(store.appMenu.menuBarItems.filter(reference.matches).enumerated()), id: \.offset) { _, item in
                         itemCell(item, icon: reference.icon, live: (reference.display ?? widget.menuBarItemDisplay) == .live ? store.appMenu.mirror.images[item.key] : nil,
@@ -36,6 +41,7 @@ struct MenuBarItemsView: View {
             }
         }
         .fixedSize(horizontal: true, vertical: false)
+        .animation(reduceMotion ? .easeOut(duration: 0.1) : .spring, value: showsSymbol)
         .onHover { if $0 { Task { await store.appMenu.readMenuBarItems(requestingAccess: false) } } }
     }
 

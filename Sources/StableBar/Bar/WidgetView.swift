@@ -41,6 +41,11 @@ func widgetPopup(_ widget: WidgetConfiguration, popups: [String: PopupConfigurat
         popup.animation = WidgetAnimation()
         return popup
     }
+    if widget.content == .systemControls, widget.onClick == nil, widget.open == nil {
+        var popup = PopupConfiguration(style: WidgetStyle(fontSize: 13, width: 360), layout: PopupBlock(content: .systemControls))
+        popup.animation = WidgetAnimation()
+        return popup
+    }
     if widget.details, widget.onClick == nil, widget.open == nil, chrome?.onClick == nil,
        let kind = EssentialsPopup.kind(for: widget, providerType: providerType) {
         return kind.popup(timeZone: widget.timeZone, weekNumbers: widget.weekNumbers)
@@ -616,7 +621,7 @@ struct WidgetView: View {
             content(fixedDate)
         } else if case let .clock(format) = widget.content {
             TimelineView(clockSchedule(format)) { context in content(context.date) }
-        } else if case .quickToggles = widget.content, case .on(.minutes, _) = QuickToggles.shared.keepAwake.state.mode {
+        } else if widget.hasKeepAwakeIndicator, case .on(.minutes, _) = QuickToggles.shared.keepAwake.state.mode {
             // The time Keep awake has left, in minutes.
             TimelineView(.periodic(from: .now, by: 30)) { context in content(context.date) }
         } else {

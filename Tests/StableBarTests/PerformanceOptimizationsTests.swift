@@ -551,6 +551,55 @@ private final class FakeBackgroundMonitor: ChangeMonitor {
     }
 }
 
+@Test @MainActor func systemControlsBarIgnoresConnectionAndAudioProviderUpdates() async throws {
+    let configuration = try JSONDecoder().decode(Configuration.self, from: Data(#"""
+    {"widgets":[{"id":"controls","type":"systemControls","position":"right"}]}
+    """#.utf8))
+    let store = BarStore(configurationURL: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString))
+    store.configuration = configuration
+    defer { store.stop() }
+    for name in Configuration.systemControlsProviders { store.widgetScripts.providers[name] = ScriptWidget() }
+    store.barPresentation.preparePresentations()
+    let widget = configuration.widgets[0]
+    let tile = WidgetView(widget: widget, defaults: configuration.defaults, popupDefaults: configuration.popupDefaults,
+                          store: store, monitor: 1, defaultAnimation: WidgetAnimation(), defaultTransition: .numeric)
+    let blocks = WidgetBlocks(widget: widget, store: store,
+                              style: LayoutStyle(inherited: configuration.defaults, states: StyleStates(), tracksHover: false),
+                              runAction: { _, _ in })
+    try await confirmation("Panel data does not redraw the bar", expectedCount: 0) { invalidated in
+        withObservationTracking {
+            _ = tile.body
+            _ = blocks.body
+        } onChange: { invalidated() }
+        for provider in store.widgetScripts.providers.values {
+            try provider.accept(ScriptOutput(text: "Changed", fields: ["ssid": "Office", "muted": "true"],
+                                             lists: ["devices": [["id": "42", "name": "USB"]]], values: ["volume": 0.3]))
+        }
+    }
+}
+
+@Test @MainActor func repeatedAirDropReadingsDoNotRedrawTheControl() async {
+    let control = AirDropControl(read: { .contactsOnly }, write: { _ in true }, release: {})
+    await control.refresh()
+    await confirmation("An unchanged AirDrop mode stays quiet", expectedCount: 0) { invalidated in
+        withObservationTracking { _ = control.display } onChange: { invalidated() }
+        await control.refresh()
+        await control.refresh()
+    }
+}
+
+@Test @MainActor func airDropConfirmationPollsDoNotRedrawAnUnchangedPendingSwitch() async {
+    let control = AirDropControl(read: { .off }, write: { _ in true }, release: {})
+    await control.refresh()
+    control.setOn(true)
+    await confirmation("Polling progress that is not displayed stays quiet", expectedCount: 0) { invalidated in
+        withObservationTracking { _ = control.display } onChange: { invalidated() }
+        await control.refresh()
+        await control.refresh()
+    }
+    #expect(control.display == .changing(.contactsOnly))
+}
+
 private final class BarLayoutCounter<Content: View>: NSHostingView<Content> {
     var layoutCalls = 0
     override func layout() {

@@ -29,6 +29,7 @@ extension WidgetContent {
         case .stableBar: "gearshape"
         case .menuBarItems: "square.grid.2x2"
         case .quickToggles: "slider.horizontal.3"
+        case .systemControls: "switch.2"
         case .clock: "clock"
         case .text: "textformat"
         case .script: "terminal"

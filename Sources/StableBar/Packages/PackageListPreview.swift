@@ -23,7 +23,7 @@ struct WidgetSampleContent: View {
             case .agents: Label("Agents", systemImage: "sparkles")
             case .later: Label("Later", systemImage: "bookmark")
             case .dropShelf: Image(systemName: "tray")
-            case .quickToggles: Image(systemName: widget.icon ?? widget.content.symbol)
+            case .quickToggles, .systemControls: Image(systemName: widget.icon ?? widget.content.symbol)
             case let .dockedApp(apps):
                 if let layout = widget.layout {
                     ownLayout(layout)

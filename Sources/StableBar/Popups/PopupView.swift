@@ -61,7 +61,10 @@ struct PopupView: View {
                             guard store.barEditing.allowsWidgetActions else { return }
                             if popup.dismissOnAction { store.popup.close() }
                             store.appMenu.press(reference)
-                        }, selectInputSource: { id in
+                         }, openScreenMirroring: {
+                             guard store.barEditing.allowsWidgetActions else { throw CancellationError() }
+                             try await ScreenMirroring.open(using: store.appMenu)
+                         }, selectInputSource: { id in
                             guard store.barEditing.allowsWidgetActions else { return }
                             if popup.dismissOnAction { store.popup.close() }
                             store.widgetScripts.selectInputSource(id, widget: widget)

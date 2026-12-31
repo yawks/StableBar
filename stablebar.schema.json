@@ -1769,6 +1769,11 @@
           "description": "For a privacy widget, show only the microphone or camera while it is in use, and hide the widget while neither is.",
           "$ref": "#/definitions/boolean"
         },
+        "hideWhenEmpty": {
+          "default": false,
+          "description": "For menuBarItems, hide the grid symbol when no items remain in its row. Items on the bar and hidden items do not count.",
+          "$ref": "#/definitions/boolean"
+        },
         "timeZone": {
           "description": "Clock time zone identifier. Omit to follow the Mac.",
           "$ref": "#/definitions/string"
@@ -1803,6 +1808,7 @@
                 "stableBar",
                 "menuBarItems",
                 "quickToggles",
+                "systemControls",
                 "dockedApp",
                 "contextualHUD",
                 "dropShelf",
@@ -2465,6 +2471,7 @@
                 "stableBar",
                 "menuBarItems",
                 "quickToggles",
+                "systemControls",
                 "dockedApp",
                 "contextualHUD",
                 "dropShelf",

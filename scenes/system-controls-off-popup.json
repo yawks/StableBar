@@ -1,0 +1,28 @@
+{
+  "$schema": "../scene.schema.json",
+  "configuration": "../examples/system-controls/config.json",
+  "outputs": {
+    "wifi": { "text": "", "fields": { "interface": "en0", "power": "off", "access": "denied" } },
+    "bluetooth": { "text": "Off", "fields": { "power": "off" } },
+    "audio": {
+      "text": "Studio Display",
+      "fields": { "device": "Studio Display", "volumeAvailable": "false" },
+      "lists": { "devices": [{ "id": "2", "name": "Studio Display", "selected": "true" }] }
+    },
+    "microphone": {
+      "text": "USB Microphone",
+      "fields": { "device": "USB Microphone", "muted": "true" },
+      "values": { "volume": 0.6 },
+      "lists": { "devices": [{ "id": "3", "name": "USB Microphone", "selected": "true" }] }
+    }
+  },
+  "quickToggles": {
+    "airDrop": "off",
+    "states": { "bluetooth": false, "darkMode": false },
+    "expanded": "wifi"
+  },
+  "appearances": ["dark"],
+  "draw": "popup",
+  "widget": "system-controls",
+  "height": 800
+}

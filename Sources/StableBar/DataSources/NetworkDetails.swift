@@ -25,8 +25,13 @@ enum NetworkDetails {
         }
         let router = global["Router"] as? String
         guard let interface = global["PrimaryInterface"] as? String else { return (nil, router) }
+        return (ipv4Address(on: interface).map { (interface, $0) }, router)
+    }
+
+    /// Reads the requested interface, even when Ethernet or a VPN is the default route.
+    static func ipv4Address(on interface: String) -> String? {
         var first: UnsafeMutablePointer<ifaddrs>?
-        guard getifaddrs(&first) == 0 else { return (nil, router) }
+        guard getifaddrs(&first) == 0 else { return nil }
         defer { freeifaddrs(first) }
         for entry in sequence(first: first, next: { $0?.pointee.ifa_next }).compactMap({ $0?.pointee }) {
             guard String(cString: entry.ifa_name) == interface, let address = entry.ifa_addr, address.pointee.sa_family == UInt8(AF_INET) else {
@@ -36,9 +41,9 @@ enum NetworkDetails {
             guard getnameinfo(address, socklen_t(address.pointee.sa_len), &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 else {
                 continue
             }
-            return ((interface, host.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }), router)
+            return host.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
         }
-        return (nil, router)
+        return nil
     }
 
     /// Asks `publicAddressService`, only when the person asks for the address: it's a request to the internet.

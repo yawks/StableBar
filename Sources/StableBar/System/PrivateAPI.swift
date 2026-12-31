@@ -168,6 +168,73 @@ enum PrivateAPI {
         return symbol("IOBluetoothPreferenceSetControllerPowerState", in: bluetooth, as: (@convention(c) (Int32) -> Void).self)
     }()
 
+    // Sharing's controller owns an asynchronous connection to sharingd. Keep it through confirmation of a write,
+    // then invalidate it when no System controls panel needs it.
+    @MainActor private static var airDropController: NSObject?
+
+    @MainActor private static func makeAirDropController() -> NSObject? {
+        if let airDropController { return airDropController }
+        guard dlopen("/System/Library/PrivateFrameworks/Sharing.framework/Sharing", RTLD_LAZY) != nil,
+              let type = NSClassFromString("SFAirDropDiscoveryController") as? NSObject.Type,
+              method("discoverableMode", in: type, returns: "q", arguments: []),
+              method("setDiscoverableMode:", in: type, returns: "v", arguments: ["q"]),
+              method("operationDiscoverableModeToInteger:", in: type, returns: "q", arguments: ["@"]),
+              method("discoverableModeToString:", in: type, returns: "@", arguments: ["q"]),
+              method("invalidate", in: type, returns: "v", arguments: []) else { return nil }
+        let client = type.init()
+        airDropController = client
+        return client
+    }
+
+    @MainActor static func airDropMode() async -> AirDropMode? {
+        guard makeAirDropController() != nil else { return nil }
+        // Confirm sharingd's saved mode, not the controller's optimistic value after a rejected write.
+        return try? await BlockingWork.run {
+            let domain = "com.apple.sharingd" as CFString
+            CFPreferencesAppSynchronize(domain)
+            return AirDropMode(systemPreference: CFPreferencesCopyAppValue("DiscoverableMode" as CFString, domain) as? String)
+        }
+    }
+
+    @MainActor static func setAirDropMode(_ mode: AirDropMode) -> Bool {
+        // Never widen discoverability to Everyone through this widget.
+        guard mode != .everyone, let client = makeAirDropController(),
+              let encode = implementation("operationDiscoverableModeToInteger:", in: type(of: client),
+                                          as: (@convention(c) (NSObject, Selector, NSString) -> Int).self),
+              let decode = implementation("discoverableModeToString:", in: type(of: client),
+                                          as: (@convention(c) (NSObject, Selector, Int) -> Unmanaged<NSString>?).self),
+              let set = implementation("setDiscoverableMode:", in: type(of: client),
+                                       as: (@convention(c) (NSObject, Selector, Int) -> Void).self) else { return false }
+        let value = mode == .off ? "Off" : "Contacts Only"
+        let encoded = encode(client, NSSelectorFromString("operationDiscoverableModeToInteger:"), value as NSString)
+        guard decode(client, NSSelectorFromString("discoverableModeToString:"), encoded)?.takeUnretainedValue() as String? == value else { return false }
+        set(client, NSSelectorFromString("setDiscoverableMode:"), encoded)
+        return true
+    }
+
+    @MainActor static func releaseAirDrop() {
+        guard let client = airDropController else { return }
+        if let invalidate = implementation("invalidate", in: type(of: client),
+                                           as: (@convention(c) (NSObject, Selector) -> Void).self) {
+            invalidate(client, NSSelectorFromString("invalidate"))
+        }
+        airDropController = nil
+    }
+
+    private static func method(_ name: String, in type: AnyClass, returns result: String, arguments: [String]) -> Bool {
+        guard let method = class_getInstanceMethod(type, NSSelectorFromString(name)),
+              method_getNumberOfArguments(method) == UInt32(arguments.count + 2) else { return false }
+        let returned = method_copyReturnType(method)
+        defer { free(returned) }
+        guard String(cString: returned) == result else { return false }
+        for (index, expected) in arguments.enumerated() {
+            guard let argument = method_copyArgumentType(method, UInt32(index + 2)) else { return false }
+            defer { free(argument) }
+            if String(cString: argument) != expected { return false }
+        }
+        return true
+    }
+
     // The built-in display's brightness, from 0 to 1, as its keys set it: DisplayServices' calls, which return 0 on success.
     static let getBrightness: (@convention(c) (CGDirectDisplayID, UnsafeMutablePointer<Float>) -> Int32)? = {
         guard let display = dlopen("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_LAZY) else { return nil }

@@ -5,7 +5,7 @@ import SwiftUI
 /// Presence in the normal bar, kept separate from the temporary edit-mode reveal.
 struct BarWidgetVisibility {
     enum Reason: String, Equatable {
-        case display, output, workspaces, appMenus
+        case display, output, workspaces, appMenus, menuBarItems
     }
 
     let reasons: [Reason]
@@ -169,6 +169,10 @@ final class BarEditing {
            store.appMenu.isTrusted || store.appMenu.hidesAccessWarning {
             reasons.append(.appMenus)
         }
+        if case .menuBarItems = widget.content, widget.layout == nil, widget.hideWhenEmpty,
+           !widget.hasVisibleMenuBarItems(among: store.appMenu.menuBarItems) {
+            reasons.append(.menuBarItems)
+        }
         return BarWidgetVisibility(reasons: reasons)
     }
 
@@ -201,6 +205,9 @@ final class BarEditing {
 
     func hasContent(_ widget: WidgetConfiguration) -> Bool {
         guard let store else { return false }
+        if case .menuBarItems = widget.content, widget.layout == nil, widget.hideWhenEmpty {
+            return widget.hasVisibleMenuBarItems(among: store.appMenu.menuBarItems)
+        }
         let label = store.label(for: widget).overlaid(by: store.barPresentation.presentations[widget.id]?.temporaryFields)
         let output = store.widgetScripts.scripts[widget.id]?.output
         let layout = widget.layout ?? widget.defaultLayout(label, output: output,

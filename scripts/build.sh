@@ -1,11 +1,21 @@
 #!/bin/zsh
 set -eu
 cd "${0:A:h:h}"
+if [[ "${STABLEBAR_DEV_BUILD:-0}" == 1 || "${STABLEBAR_LOCAL_BUILD:-0}" == 1 ]]; then
+    [[ "${STABLEBAR_RELEASE_BUILD:-0}" != 1 && -n "${SIGNING_IDENTITY:-}" && "$SIGNING_IDENTITY" != "-" ]] || {
+        print -u2 'A local or Dev build needs a persistent signing identity and cannot be a release build.'
+        exit 1
+    }
+fi
 if [[ -z "${STABLEBAR_PREBUILT_DIR:-}" ]]; then
     swift build -c release --disable-keychain
 fi
 build="${STABLEBAR_PREBUILT_DIR:-.build/release}"
-app="${1:-dist/StableBar.app}"
+if [[ "${STABLEBAR_DEV_BUILD:-0}" == 1 ]]; then
+    app="${1:-dist/StableBarDev.app}"
+else
+    app="${1:-dist/StableBar.app}"
+fi
 sparkle="$app/Contents/Frameworks/Sparkle.framework"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Frameworks"
 cp "$build/StableBar" "$app/Contents/MacOS/StableBar"
@@ -28,7 +38,13 @@ cp -R Resources/themes "$app/Contents/Resources/themes"
 cp -R Resources/store-themes "$app/Contents/Resources/store-themes"
 if [[ -n "${SIGNING_IDENTITY:-}" ]]; then
     # Sparkle ships ad-hoc signed. Sign its helpers, then the framework, as its documentation shows.
-    sign=(codesign --force --options runtime --timestamp --sign "$SIGNING_IDENTITY")
+    sign=(codesign --force --sign "$SIGNING_IDENTITY")
+    if [[ "${STABLEBAR_DEV_BUILD:-0}" == 1 || "${STABLEBAR_LOCAL_BUILD:-0}" == 1 ]]; then
+        # Self-signed identities have no Team ID, so hardened library validation rejects their frameworks.
+        sign+=(--timestamp=none)
+    else
+        sign+=(--options runtime --timestamp)
+    fi
     $sign "$sparkle/Versions/B/XPCServices/Installer.xpc"
     $sign --preserve-metadata=entitlements "$sparkle/Versions/B/XPCServices/Downloader.xpc"
     $sign "$sparkle/Versions/B/Autoupdate" "$sparkle/Versions/B/Updater.app" "$sparkle"

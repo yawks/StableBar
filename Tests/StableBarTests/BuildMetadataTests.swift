@@ -64,10 +64,11 @@ private struct BuildMetadataFixture {
         if let tag { try await git(["tag", tag]) }
     }
 
-    func package(release: Bool = false, signed: Bool = false) async throws -> Bundle {
+    func package(release: Bool = false, signed: Bool = false, developmentVariant: Bool = false) async throws -> Bundle {
         _ = try await runCommand(repository.appending(path: "scripts/prepare-app-info.sh").path,
             arguments: [packagedPlist.path], timeout: fixtureTimeout, environment: [
                 "STABLEBAR_RELEASE_BUILD": release ? "1" : "0",
+                "STABLEBAR_DEV_BUILD": developmentVariant ? "1" : "0",
                 "SIGNING_IDENTITY": signed ? "Developer ID Application: StableBar Tests" : ""
             ])
         #expect(try Data(contentsOf: sourcePlist) == originalPlist)
@@ -190,4 +191,95 @@ func packagedVersionIncludesLocalCommitAndDirtyState(state: String) async throws
     let info = try #require(PropertyListSerialization.propertyList(from: Data(contentsOf: plist), format: nil) as? [String: Any])
     let types = try #require(info["CFBundleURLTypes"] as? [[String: Any]])
     #expect(types.contains { ($0["CFBundleURLSchemes"] as? [String])?.contains("stablebar") == true })
+}
+
+@Test func devVariantHasADistinctStableNameAndBundleIdentifierWithoutChangingReleaseMetadata() async throws {
+    let fixture = try BuildMetadataFixture()
+    defer { fixture.remove() }
+
+    let bundle = try await fixture.package(signed: true, developmentVariant: true)
+
+    #expect(bundle.bundleIdentifier == "org.stablebar.app.dev")
+    #expect(bundle.object(forInfoDictionaryKey: "CFBundleName") as? String == "StableBar Dev")
+    #expect(bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String == "StableBar Dev")
+    #expect(bundle.object(forInfoDictionaryKey: "CFBundleExecutable") as? String == "StableBar")
+    #expect(bundle.object(forInfoDictionaryKey: "SUFeedURL") == nil)
+    #expect(AppVersion(bundle: bundle).channel == .development)
+
+    let first = try Data(contentsOf: fixture.packagedPlist)
+    _ = try await fixture.package(signed: true, developmentVariant: true)
+    #expect(try Data(contentsOf: fixture.packagedPlist) == first)
+}
+
+@Test func ordinaryLocalBuildKeepsItsOriginalApplicationIdentity() async throws {
+    let fixture = try BuildMetadataFixture()
+    defer { fixture.remove() }
+
+    let bundle = try await fixture.package()
+    let original = try #require(PropertyListSerialization.propertyList(
+        from: fixture.originalPlist, options: [], format: nil) as? [String: Any])
+    #expect(bundle.bundleIdentifier == original["CFBundleIdentifier"] as? String)
+    #expect(bundle.object(forInfoDictionaryKey: "CFBundleName") as? String == "StableBar")
+    #expect(bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") == nil)
+}
+
+@Test func devVariantCannotBePackagedAsARelease() async throws {
+    let fixture = try BuildMetadataFixture()
+    defer { fixture.remove() }
+
+    await #expect(throws: CommandFailure.self) {
+        try await fixture.package(release: true, signed: true, developmentVariant: true)
+    }
+    #expect(try Data(contentsOf: fixture.sourcePlist) == fixture.originalPlist)
+    #expect(!FileManager.default.fileExists(atPath: fixture.packagedPlist.path))
+}
+
+private func devBuildWrapperFixture() throws -> BuildMetadataFixture {
+    let fixture = try BuildMetadataFixture()
+    let script = URL(filePath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appending(path: "scripts/build-dev.sh")
+    try FileManager.default.copyItem(at: script, to: fixture.repository.appending(path: "scripts/build-dev.sh"))
+    let build = fixture.repository.appending(path: "scripts/build.sh")
+    try Data(#"""
+    #!/bin/zsh
+    print -rl -- "$STABLEBAR_DEV_BUILD" "$STABLEBAR_RELEASE_BUILD" "$SIGNING_IDENTITY" "$1"
+    """#.utf8).write(to: build)
+    try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: build.path)
+    return fixture
+}
+
+@Test(arguments: ["", "Another Local Certificate"])
+func devBuildWrapperUsesAPersistentCertificateAndDevDestination(identity: String) async throws {
+    let fixture = try devBuildWrapperFixture()
+    defer { fixture.remove() }
+
+    let data = try await runCommand("/bin/zsh", arguments: [fixture.repository.appending(path: "scripts/build-dev.sh").path],
+                                   timeout: fixtureTimeout, environment: [
+                                       "SIGNING_IDENTITY": identity, "STABLEBAR_RELEASE_BUILD": "1"
+                                   ])
+    #expect(String(decoding: data, as: UTF8.self).split(separator: "\n").map(String.init) == [
+        "1", "0", identity.isEmpty ? "StableBar Local Development" : identity, "dist/StableBarDev.app"
+    ])
+}
+
+@Test func devBuildWrapperPreservesACustomDestinationWithSpaces() async throws {
+    let fixture = try devBuildWrapperFixture()
+    defer { fixture.remove() }
+    let destination = fixture.directory.appending(path: "App builds/StableBar Dev.app").path
+
+    let data = try await runCommand("/bin/zsh",
+        arguments: [fixture.repository.appending(path: "scripts/build-dev.sh").path, destination],
+        timeout: fixtureTimeout, environment: ["SIGNING_IDENTITY": "StableBar Local Development"])
+    #expect(String(decoding: data, as: UTF8.self).split(separator: "\n").last == Substring(destination))
+}
+
+@Test func devBuildWrapperRefusesAdHocSigning() async throws {
+    let fixture = try devBuildWrapperFixture()
+    defer { fixture.remove() }
+
+    await #expect(throws: CommandFailure.self) {
+        try await runCommand("/bin/zsh", arguments: [fixture.repository.appending(path: "scripts/build-dev.sh").path],
+                             timeout: fixtureTimeout, environment: ["SIGNING_IDENTITY": "-"])
+    }
 }

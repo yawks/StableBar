@@ -1,0 +1,52 @@
+{
+  "$schema": "../scene.schema.json",
+  "configuration": "../examples/system-controls/config.json",
+  "outputs": {
+    "wifi": {
+      "text": "Studio",
+      "fields": { "ssid": "Studio", "interface": "en0", "power": "on", "access": "granted", "rssi": "-48" },
+      "values": { "signal": 1, "power": 1 }
+    },
+    "bluetooth": {
+      "text": "2",
+      "fields": { "power": "on" },
+      "lists": {
+        "devices": [
+          { "name": "AirPods Pro", "icon": "airpodspro", "kind": "headphones", "level": "82", "battery": "82%" },
+          { "name": "Magic Keyboard", "icon": "keyboard", "kind": "keyboard", "level": "64", "battery": "64%" }
+        ]
+      }
+    },
+    "audio": {
+      "text": "48%",
+      "fields": { "device": "AirPods Pro", "muted": "false", "volumeAvailable": "true" },
+      "values": { "volume": 0.48 },
+      "lists": {
+        "devices": [
+          { "id": "1", "name": "AirPods Pro", "selected": "true" },
+          { "id": "2", "name": "MacBook Pro Speakers", "selected": "false" }
+        ]
+      }
+    },
+    "microphone": {
+      "text": "72%",
+      "fields": { "device": "MacBook Pro Microphone", "muted": "false", "volumeAvailable": "true" },
+      "values": { "volume": 0.72 },
+      "lists": {
+        "devices": [
+          { "id": "3", "name": "MacBook Pro Microphone", "selected": "true" },
+          { "id": "4", "name": "USB Microphone", "selected": "false" }
+        ]
+      }
+    }
+  },
+  "quickToggles": {
+    "airDrop": "contactsOnly",
+    "states": { "bluetooth": true, "darkMode": true },
+    "keepAwakeMinutes": 30
+  },
+  "appearances": ["dark"],
+  "draw": "popup",
+  "widget": "system-controls",
+  "height": 760
+}

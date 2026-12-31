@@ -522,6 +522,7 @@ enum WidgetContent: Equatable, Sendable {
     case stableBar
     case menuBarItems(openOnHover: Bool, rightClickInMenuBar: Bool, itemDisplay: MenuBarItemDisplay, shown: [MenuBarItemsEntry], hidden: [MenuBarItemsEntry], columns: Int?)
     case quickToggles(tiles: [QuickTile])
+    case systemControls
     case clock(format: String)
     case text(String)
     case script(command: String, interval: Double?)
@@ -549,7 +550,7 @@ enum AppMenuDisplayMode: String, Decodable, Sendable {
 struct WidgetConfiguration: Decodable, Identifiable, Sendable {
     /// The types besides those of native providers, such as `battery`.
     private static let fixedTypeNames: Set<String> = ["spacer", "provider", "aerospace", "workspaces", "activeApp", "appMenu", "appleMenu",
-                                                      "controlCenter", "stableBar", "menuBarItems", "quickToggles", "clock", "text", "script",
+                                                      "controlCenter", "stableBar", "menuBarItems", "quickToggles", "systemControls", "clock", "text", "script",
                                                       "dockedApp", "contextualHUD", "dropShelf", "agents", "later"]
 
     let id: String
@@ -562,6 +563,7 @@ struct WidgetConfiguration: Decodable, Identifiable, Sendable {
     let tooltip: String?
     let details: Bool
     let hideWhenIdle: Bool
+    let hideWhenEmpty: Bool
     let timeZone: String?
     /// Whether a clock's details popup numbers the weeks of its month calendar.
     let weekNumbers: Bool
@@ -601,7 +603,7 @@ struct WidgetConfiguration: Decodable, Identifiable, Sendable {
         case id, role, position, type, icon, tooltip, onClick, open, menu, popup, popupName, style, format, text, command, interval
         case display, layout, hoverLayout, overlay, animation, workspace, events, environment, timeout, actions, enabled, provider, group, autoGroup, priority, overflow, rules, transition
         case expandOnHover, displayMode, openOnHover, rightClickInMenuBar, itemDisplay, shown, hidden, columns, tiles, details, hideWhenIdle, timeZone, weekNumbers, click, background, popupBackground, tooltipBackground
-        case dock, apps
+        case dock, apps, hideWhenEmpty
     }
 
     var group: String? { ownGroup ?? joinedGroup }
@@ -625,6 +627,7 @@ struct WidgetConfiguration: Decodable, Identifiable, Sendable {
         tooltip = try values.decodeIfPresent(String.self, forKey: .tooltip)
         details = try values.decodeIfPresent(Bool.self, forKey: .details) ?? false
         hideWhenIdle = try values.decodeIfPresent(Bool.self, forKey: .hideWhenIdle) ?? false
+        hideWhenEmpty = try values.decodeIfPresent(Bool.self, forKey: .hideWhenEmpty) ?? false
         timeZone = try values.decodeIfPresent(String.self, forKey: .timeZone)
         if let timeZone, TimeZone(identifier: timeZone) == nil {
             throw DecodingError.dataCorruptedError(forKey: .timeZone, in: values, debugDescription: "Use a time zone identifier such as Europe/Zurich or America/New_York.")
@@ -679,6 +682,7 @@ struct WidgetConfiguration: Decodable, Identifiable, Sendable {
                                             displayMode: try values.decodeIfPresent(AppMenuDisplayMode.self, forKey: .displayMode) ?? .name)
         case "appleMenu": content = .appleMenu(click: try values.decodeIfPresent(AppleMenuClick.self, forKey: .click) ?? .menu)
         case "controlCenter": content = .controlCenter
+        case "systemControls": content = .systemControls
         case "stableBar": content = .stableBar
         case "menuBarItems":
             let columns = try values.decodeIfPresent(Int.self, forKey: .columns)
@@ -761,7 +765,7 @@ extension WidgetConfiguration {
 
     var drawsMenuBarItems: Bool {
         guard case .menuBarItems = content, layout == nil else { return false }
-        return shownMenuBarItems != [.symbol]
+        return hideWhenEmpty || shownMenuBarItems != [.symbol]
     }
 }
 
@@ -796,11 +800,16 @@ extension Configuration {
     /// The providers a widget's Quick toggles panel reads: the network for its Wi-Fi tile and the devices for its
     /// Bluetooth one.
     func providerNames(readByPanelOf widget: WidgetConfiguration) -> [String] {
+        if widget.content == .systemControls {
+            return Self.systemControlsProviders.filter { providers[$0]?.type == $0 }
+        }
         guard case let .quickToggles(tiles) = widget.content else { return [] }
         return Self.quickTogglesProviders.filter { tiles.contains($0.tile) && providers[$0.name]?.type == $0.name }.map(\.name)
     }
 
     static let quickTogglesProviders = [(tile: QuickTile.wifi, name: DataSourceType.wifi.name), (tile: .bluetooth, name: DataSourceType.bluetooth.name)]
+    static let systemControlsProviders = [DataSourceType.wifi.name, DataSourceType.bluetooth.name,
+                                         DataSourceType.audio.name, DataSourceType.microphone.name]
 }
 
 enum BarAppearance: String, Decodable, Sendable {
@@ -1174,6 +1183,13 @@ struct Configuration: Decodable, Sendable {
             providers[name] = providers[name] ?? ProviderConfiguration(type: name)
             active.insert(name)
         }
+        if widgets.contains(where: { $0.enabled && $0.content == .systemControls }) {
+            for name in Self.systemControlsProviders where (providers[name]?.type ?? name) == name {
+                if !active.contains(name) { panelOnly.insert(name) }
+                providers[name] = providers[name] ?? ProviderConfiguration(type: name)
+                active.insert(name)
+            }
+        }
         self.providers = providers
         subscribedEvents = subscribed
         activeProviders = active
@@ -1249,7 +1265,7 @@ struct Configuration: Decodable, Sendable {
         configuration.screenLooks = [:]
         configuration.popups.merge(popups) { $1 }
         configuration.providers.merge(providers) { $1 }
-        for name in widgets.compactMap(\.providerName) + Self.soundDetailsProviders + Self.quickTogglesProviders.map(\.name)
+        for name in widgets.compactMap(\.providerName) + Self.soundDetailsProviders + Self.quickTogglesProviders.map(\.name) + Self.systemControlsProviders
         where configuration.providers[name] == nil {
             configuration.providers[name] = ProviderConfiguration(type: name)
         }

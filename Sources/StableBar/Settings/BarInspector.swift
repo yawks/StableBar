@@ -599,6 +599,12 @@ struct BarInspector: View {
                     MenuBarItemsSettings(store: store, editor: editor, widget: widget, shown: widget.shownMenuBarItems, hidden: hidden)
                 }
                 SettingsGroup("Row") {
+                    SettingRow(title: "Hide grid when empty", hint: "Hide the grid symbol when no items remain in the row") {
+                        Toggle("Hide grid when empty", isOn: Binding(get: { widget.hideWhenEmpty }, set: {
+                            editor.set(["hideWhenEmpty": .bool($0)], for: widget.id)
+                        }))
+                        .toggleStyle(.switch).labelsHidden().controlSize(.small)
+                    }
                     let count = Binding(get: { Double(columns ?? 0) }, set: {
                         let value = Int($0.rounded())
                         editor.set(["columns": value < 1 ? .null : .number(Double(value))], for: widget.id)

@@ -15,17 +15,13 @@ struct SoundDetails: View {
     let appearance: WidgetAppearance
     @Environment(\.audioMixerSample) private var sample
     private var mixer: AudioMixer { sample ?? .shared }
-    @State private var showsOutputs = false
-    @State private var showsInputs = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            device(input: false, fields: fields, volume: context.values["volume"], devices: context.lists["devices"] ?? [],
-                   showsDevices: $showsOutputs)
+            device(input: false, fields: fields, volume: context.values["volume"], devices: context.lists["devices"] ?? [])
             if let input = context.providerOutput(DataSourceType.microphone.name) {
-                device(input: true, fields: input.fields ?? [:], volume: input.values?["volume"], devices: input.lists?["devices"] ?? [],
-                       showsDevices: $showsInputs)
+                device(input: true, fields: input.fields ?? [:], volume: input.values?["volume"], devices: input.lists?["devices"] ?? [])
             }
             if let playing = context.providerOutput(DataSourceType.nowPlaying.name)?.fields, let title = playing["title"], !title.isEmpty {
                 card { music(title: title, fields: playing) }
@@ -56,55 +52,10 @@ struct SoundDetails: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func device(input: Bool, fields: [String: String], volume: Double?, devices: [[String: String]],
-                        showsDevices: Binding<Bool>) -> some View {
-        let muted = fields["muted"] == "true"
-        let name = input ? "Microphone" : "Sound"
-        return card {
-            VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(spacing: 8) {
-                        title(name, detail: fields["device"] ?? (input ? "No input" : "No output"))
-                        if devices.count > 1 {
-                            RoundButton(symbol: "chevron.down", active: false, label: showsDevices.wrappedValue ? "Hide devices" : "Show devices",
-                                        iconRotation: showsDevices.wrappedValue ? 180 : 0, appearance: appearance) {
-                                showsDevices.wrappedValue.toggle()
-                            }
-                        }
-                    }
-                    if volume != nil || fields["muted"] != nil {
-                        HStack(spacing: 8) {
-                            if let volume {
-                                level(volume, title: input ? "Input volume" : "Volume",
-                                      symbol: input ? "mic.fill" : (muted || volume <= 0.005 ? "speaker.slash.fill" : "speaker.wave.3.fill")) {
-                                    context.runAction(.latest(.set(input ? .inputVolume : .volume)), ["VALUE": String($0)])
-                                }
-                            } else {
-                                Spacer()
-                            }
-                            if fields["muted"] != nil {
-                                RoundButton(symbol: input ? "mic.slash.fill" : "speaker.slash.fill", active: muted,
-                                            label: muted ? "Unmute \(name.lowercased())" : "Mute \(name.lowercased())", appearance: appearance) {
-                                    context.runAction(.set(input ? .inputMuted : .muted), ["VALUE": String(!muted)])
-                                }
-                            }
-                        }
-                    }
-                }
-                CollapsibleDetails(open: showsDevices.wrappedValue, radius: cardRadius, topGap: 10) {
-                    VStack(spacing: 2) {
-                        ForEach(devices, id: \.["id"]) { device in
-                            let name = device["name"] ?? ""
-                            SoundDeviceRow(name: name, symbol: Self.deviceSymbol(named: name, input: input),
-                                           selected: device["selected"] == "true", radius: cardRadius, appearance: appearance) {
-                                // Sent as a control's value, so the popup stays open as Control Center's does.
-                                context.runAction(.selectAudioDevice(device["id"]!, input: input), ["VALUE": device["id"]!])
-                            }
-                        }
-                    }
-                    .hoverLens(appearance.foreground.opacity(0.1), cornerRadius: cardRadius)
-                }
-            }
+    private func device(input: Bool, fields: [String: String], volume: Double?, devices: [[String: String]]) -> some View {
+        card {
+            AudioDeviceControls(input: input, fields: fields, volume: volume, devices: devices, style: style,
+                                context: context, appearance: appearance)
         }
     }
 

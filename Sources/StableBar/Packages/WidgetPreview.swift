@@ -85,7 +85,7 @@ struct WidgetSample {
     static let toggles = SceneRenderer.quickToggles(try! JSONDecoder().decode(SceneFile.QuickToggles.self, from: Data(#"""
         {
           "states": { "bluetooth": true, "darkMode": true, "nightShift": false, "trueTone": true, "desktopIcons": false, "dockAutohide": true },
-          "brightness": 0.68, "keepAwakeMinutes": 42, "disks": ["Backup"], "network": { "interface": "en0", "address": "192.168.1.42" }
+          "brightness": 0.68, "keepAwakeMinutes": 42, "airDrop": "contactsOnly", "disks": ["Backup"], "network": { "interface": "en0", "address": "192.168.1.42" }
         }
         """#.utf8)))
 

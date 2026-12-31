@@ -1,0 +1,9 @@
+{
+  "id": "medge-yawks",
+  "name": "Medge yawks",
+  "version": "1.0.0",
+  "kind": "theme",
+  "entry": "config.json",
+  "description": "Melt Edge's edge-to-edge bar without its sheet shadow, with separate popups as in Glass.",
+  "author": "StableBar"
+}

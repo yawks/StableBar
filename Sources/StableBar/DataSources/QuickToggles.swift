@@ -47,6 +47,7 @@ final class QuickToggles {
     @ObservationIgnored private var bluetoothReadGeneration: UInt64 = 0
     @ObservationIgnored private var bluetoothReadInFlight = false
     let keepAwake: KeepAwake
+    let airDrop: AirDropControl
     /// The color the color picker just copied, in sRGB, for a few seconds.
     private(set) var pickedColor: NSColor?
     /// The tool that just did its job, whose button shows a checkmark for a moment.
@@ -70,6 +71,7 @@ final class QuickToggles {
     init() {
         keepAwake = KeepAwake()
         displays = DisplayControls()
+        airDrop = AirDropControl()
     }
 
     /// Quick toggles showing these, which never read or change the Mac, for drawing scenes.
@@ -77,7 +79,7 @@ final class QuickToggles {
          keepAwake: KeepAwakeState, pickedColor: NSColor?, ejectable: [DiskVolume], networks: [WiFiNetwork]?, scanning: Bool,
          localAddress: (interface: String, address: String)?, publicAddress: String?, speedTest: NetworkDetails.SpeedTest?,
          expanded: QuickTile?, bluetoothDevices: [BluetoothDevice]? = nil,
-         bluetoothConnection: BluetoothConnection = BluetoothConnection()) {
+         bluetoothConnection: BluetoothConnection = BluetoothConnection(), airDropMode: AirDropMode? = nil) {
         self.states = states
         self.displays = displays
         self.nightShiftStrength = nightShiftStrength
@@ -88,6 +90,7 @@ final class QuickToggles {
         self.bluetoothDevices = bluetoothDevices
         self.bluetoothConnection = bluetoothConnection
         self.keepAwake = KeepAwake(sample: keepAwake)
+        airDrop = AirDropControl(sample: airDropMode)
         self.pickedColor = pickedColor
         self.ejectable = ejectable
         self.networks = networks
@@ -121,6 +124,20 @@ final class QuickToggles {
             displays.readBuiltIn()
             if includeBluetooth, !bluetoothConnection.isBusy,
                bluetoothAccess == .allowedAlways, bluetoothDevices != nil, states[.bluetooth] == true {
+                refreshPairedBluetoothDevices()
+            }
+            try? await Task.sleep(for: .seconds(1))
+        }
+    }
+
+    /// System controls needs no display, disk or public-network reads.
+    func followConnections() async {
+        guard acts else { return }
+        error = nil
+        while !Task.isCancelled {
+            await refreshStatesAsync(includeMicrophone: false)
+            if !bluetoothConnection.isBusy, bluetoothAccess == .allowedAlways,
+               bluetoothDevices != nil, states[.bluetooth] == true {
                 refreshPairedBluetoothDevices()
             }
             try? await Task.sleep(for: .seconds(1))

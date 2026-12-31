@@ -17,6 +17,42 @@ Local app builds show **Development** in **Settings → General → Updates**, w
 
 A development build registers the same `stablebar://` link scheme as the installed app, so macOS may open a source's join link or a package link in either one.
 
+### A separate, persistently signed Dev app
+
+To distinguish development permissions from the installed app's, create a code-signing certificate named **StableBar Local Development** once in Keychain Access (Certificate Assistant → Create a Certificate → Self Signed Root → Code Signing). Keep its private key. For a self-signed certificate, open its Trust section and set **Code Signing** to **Always Trust**, leaving other uses at their defaults. `security find-identity -v -p codesigning` must list it as valid.
+
+```sh
+./scripts/build-dev.sh
+```
+
+This builds `dist/StableBarDev.app`, named **StableBar Dev**, with bundle identifier `org.stablebar.app.dev`. It signs with that certificate, without a network timestamp or an update feed. To use another certificate, set `SIGNING_IDENTITY` to its name or fingerprint. An ad-hoc signature (`-`) is refused. Reuse the same certificate and app path across rebuilds, and quit this Dev copy before rebuilding its bundle.
+
+To keep a locally signed replacement for the installed app instead, run `./scripts/build-local.sh`. It uses the same local certificate and signing options, but builds `dist/StableBar.app` with the standard `org.stablebar.app` identity. It has no update feed. This does not install or launch it. Permissions from the official app may need to be granted again because its signer differs; keep the local certificate and installation path stable across rebuilds.
+
+To update that local installation from upstream:
+
+```sh
+python3 scripts/update-local.py --check
+python3 scripts/update-local.py
+```
+
+The check fetches `origin/main` and reports commits absent from the current branch without merging. The update requires a clean customization branch (not `main` or `master`): review and commit local changes first. It keeps a Git backup ref, merges upstream without rebasing local commits, then builds and signs with **StableBar Local Development**. A conflict stops before building or installing; resolve and commit it, or use `git merge --abort`. After a failed build or a manually finished merge, retry with `--rebuild`.
+
+The build lives in a temporary directory, removed on success or failure. Installation stages a verified copy beside `/Applications/StableBar.app`, asks the running bar to quit through `--config PATH --quit`, swaps the app, and launches it with the same configuration. If replacement or startup fails, it attempts to restore the previous app; if recovery fails, it prints the backup path and keeps it. It never force-kills a process, invokes `sudo`, changes the configuration or pushes commits. An instance from another app path must be quit manually.
+
+Options include `--remote`, `--branch` (the upstream branch), `--identity` (certificate name or fingerprint), `--app`, `--config`, and `--no-launch`. The default configuration is `~/.config/stablebar/config.json`. Existing `.build`, `dist` and shared Swift caches are not removed: only this update's temporary products and, on success, its previous-app backup are deleted. Test the updater without building, installing or contacting GitHub with `python3 -B -m unittest discover -s scripts/tests`.
+
+The Dev app needs its own permissions once; it does not inherit the installed app's. macOS can still ask again if its requirements change. The normal build and release identities stay unchanged.
+
+**The name and signature do not isolate configuration files.** Pass a scratch configuration explicitly, or a copy of your configuration folder (including its packages and relative includes), to avoid editing the installed app's configuration:
+
+```sh
+scratch=$(mktemp -d)
+/usr/bin/open -n "$PWD/dist/StableBarDev.app" --args --config "$scratch/config.json"
+```
+
+Without `--config`, both apps use `~/.config/stablebar/config.json`. Both also register `stablebar://`, so links can open in either one.
+
 For development checks:
 
 ```sh

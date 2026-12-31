@@ -2,8 +2,17 @@
 set -eu
 cd "${0:A:h:h}"
 (( $# == 1 )) || { print -u2 'usage: scripts/prepare-app-info.sh <destination Info.plist>'; exit 1 }
+if [[ "${STABLEBAR_DEV_BUILD:-0}" == 1 && "${STABLEBAR_RELEASE_BUILD:-0}" == 1 ]]; then
+    print -u2 'A Dev build cannot be a release build.'
+    exit 1
+fi
 plist=$1
 cp Resources/Info.plist "$plist"
+if [[ "${STABLEBAR_DEV_BUILD:-0}" == 1 ]]; then
+    /usr/libexec/PlistBuddy -c 'Set :CFBundleIdentifier org.stablebar.app.dev' \
+        -c 'Set :CFBundleName StableBar Dev' \
+        -c 'Add :CFBundleDisplayName string StableBar Dev' "$plist"
+fi
 # Only Developer ID-signed releases keep the update feed: with the EdDSA key, Sparkle would also install
 # a release over an ad-hoc or local build.
 if [[ "${STABLEBAR_RELEASE_BUILD:-0}" != 1 || -z "${SIGNING_IDENTITY:-}" ]]; then

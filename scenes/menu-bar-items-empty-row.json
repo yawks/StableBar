@@ -1,0 +1,21 @@
+{
+  "$schema": "../scene.schema.json",
+  "configuration": {
+    "widgets": [
+      { "id": "apple", "type": "appleMenu", "position": "left" },
+      {
+        "id": "items", "type": "menuBarItems", "position": "right",
+        "hideWhenEmpty": true,
+        "shown": ["symbol", { "app": "com.apple.controlcenter", "item": "wifi", "icon": "wifi" }],
+        "hidden": [{ "app": "com.example.sync" }]
+      },
+      { "id": "clock", "type": "clock", "position": "right" }
+    ]
+  },
+  "menuBarItems": [
+    { "title": "Wi-Fi", "symbol": "wifi", "app": "Control Center", "bundleID": "com.apple.controlcenter", "identifier": "wifi" },
+    { "title": "Sync", "symbol": "cloud.fill", "app": "Sync", "bundleID": "com.example.sync" }
+  ],
+  "appearances": ["dark"],
+  "draw": "bar"
+}
